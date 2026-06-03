@@ -1,12 +1,22 @@
 from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import exc
 import models, schemas, database
+from sqlalchemy import func
 
 # Create the database tables on startup
 models.Base.metadata.create_all(bind=database.engine)
 
 app = FastAPI(title="Inventory & Order Management API")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], # to be replaced "*" with actual frontend URL (e.g., https://my-react-app.vercel.app)
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # --- PRODUCT ENDPOINTS ---
 
@@ -90,3 +100,20 @@ def create_order(order: schemas.OrderCreate, db: Session = Depends(database.get_
 @app.get("/orders", response_model=list[schemas.OrderResponse])
 def get_orders(db: Session = Depends(database.get_db)):
     return db.query(models.Order).all()
+
+@app.get("/dashboard/summary")
+def get_dashboard_summary(db: Session = Depends(database.get_db)):
+    # Calculate totals
+    total_products = db.query(func.count(models.Product.id)).scalar()
+    total_customers = db.query(func.count(models.Customer.id)).scalar()
+    total_orders = db.query(func.count(models.Order.id)).scalar()
+    
+    # Get products with low stock (let's define low stock as less than 5)
+    low_stock_products = db.query(models.Product).filter(models.Product.quantity_in_stock < 5).all()
+    
+    return {
+        "total_products": total_products,
+        "total_customers": total_customers,
+        "total_orders": total_orders,
+        "low_stock_items": low_stock_products
+    }
