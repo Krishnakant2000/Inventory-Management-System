@@ -6,17 +6,11 @@ function Customers() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Form State
   const [newCustomer, setNewCustomer] = useState({
-    full_name: '',
-    email: '',
-    phone_number: ''
+    full_name: '', email: '', phone_number: ''
   });
 
-  // Fetch customers when the component loads
-  useEffect(() => {
-    fetchCustomers();
-  }, []);
+  useEffect(() => { fetchCustomers(); }, []);
 
   const fetchCustomers = async () => {
     try {
@@ -24,7 +18,6 @@ function Customers() {
       setCustomers(response.data);
       setLoading(false);
     } catch (err) {
-      console.error("Error fetching customers:", err);
       setError("Failed to load customers.");
       setLoading(false);
     }
@@ -39,14 +32,22 @@ function Customers() {
     e.preventDefault();
     try {
       await api.post('/customers', newCustomer);
-      
-      // Clear form and refresh the list
       setNewCustomer({ full_name: '', email: '', phone_number: '' });
       fetchCustomers();
       setError(null);
     } catch (err) {
-      console.error("Error creating customer:", err);
       setError(err.response?.data?.detail || "Failed to create customer.");
+    }
+  };
+
+  // --- NEW DELETE FUNCTION ---
+  const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this customer?")) return;
+    try {
+      await api.delete(`/customers/${id}`);
+      fetchCustomers();
+    } catch (err) {
+      setError("Cannot delete customer. They may have existing orders.");
     }
   };
 
@@ -55,45 +56,34 @@ function Customers() {
   return (
     <div>
       <h2 style={{ marginBottom: '1.5rem' }}>Customer Management</h2>
-      
-      {/* Error Message Display */}
       {error && <div style={{ color: 'red', marginBottom: '1rem', fontWeight: 'bold' }}>{error}</div>}
 
-      {/* Add Customer Form */}
       <div className="card">
         <h3 style={{ marginTop: 0, marginBottom: '1rem' }}>Add New Customer</h3>
         <form onSubmit={handleSubmit} className="form-group">
           <input type="text" name="full_name" placeholder="Full Name" value={newCustomer.full_name} onChange={handleInputChange} required />
-          <input type="email" name="email" placeholder="Email Address (Unique)" value={newCustomer.email} onChange={handleInputChange} required />
+          <input type="email" name="email" placeholder="Email Address" value={newCustomer.email} onChange={handleInputChange} required />
           <input type="tel" name="phone_number" placeholder="Phone Number" value={newCustomer.phone_number} onChange={handleInputChange} />
           <button type="submit">Add Customer</button>
         </form>
       </div>
 
-      {/* Customers Table */}
       <div className="card" style={{ padding: 0 }}>
         <table>
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Full Name</th>
-              <th>Email</th>
-              <th>Phone Number</th>
+              <th>ID</th><th>Full Name</th><th>Email</th><th>Phone Number</th><th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {customers.length === 0 ? (
-              <tr><td colSpan="4" style={{ textAlign: 'center' }}>No customers found.</td></tr>
-            ) : (
-              customers.map((c) => (
-                <tr key={c.id}>
-                  <td>{c.id}</td>
-                  <td>{c.full_name}</td>
-                  <td>{c.email}</td>
-                  <td>{c.phone_number || 'N/A'}</td>
-                </tr>
-              ))
-            )}
+            {customers.map((c) => (
+              <tr key={c.id}>
+                <td>{c.id}</td><td>{c.full_name}</td><td>{c.email}</td><td>{c.phone_number || 'N/A'}</td>
+                <td>
+                  <button onClick={() => handleDelete(c.id)} style={{ backgroundColor: '#ef4444', padding: '0.25rem 0.75rem', fontSize: '0.875rem' }}>Delete</button>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

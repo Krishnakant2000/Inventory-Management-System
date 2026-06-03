@@ -36,6 +36,39 @@ def create_product(product: schemas.ProductCreate, db: Session = Depends(databas
 def get_products(db: Session = Depends(database.get_db)):
     return db.query(models.Product).all()
 
+@app.get("/products/{id}", response_model=schemas.ProductResponse)
+def get_product(id: int, db: Session = Depends(database.get_db)):
+    product = db.query(models.Product).filter(models.Product.id == id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return product
+
+@app.put("/products/{id}", response_model=schemas.ProductResponse)
+def update_product(id: int, product: schemas.ProductCreate, db: Session = Depends(database.get_db)):
+    db_product = db.query(models.Product).filter(models.Product.id == id).first()
+    if not db_product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    
+    for key, value in product.model_dump().items():
+        setattr(db_product, key, value)
+    
+    try:
+        db.commit()
+        db.refresh(db_product)
+        return db_product
+    except exc.IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="SKU must be unique.")
+
+@app.delete("/products/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_product(id: int, db: Session = Depends(database.get_db)):
+    db_product = db.query(models.Product).filter(models.Product.id == id).first()
+    if not db_product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    db.delete(db_product)
+    db.commit()
+    return None
+
 # --- CUSTOMER ENDPOINTS ---
 
 @app.post("/customers", response_model=schemas.CustomerResponse, status_code=status.HTTP_201_CREATED)
@@ -53,6 +86,22 @@ def create_customer(customer: schemas.CustomerCreate, db: Session = Depends(data
 @app.get("/customers", response_model=list[schemas.CustomerResponse])
 def get_customers(db: Session = Depends(database.get_db)):
     return db.query(models.Customer).all()
+
+@app.get("/customers/{id}", response_model=schemas.CustomerResponse)
+def get_customer(id: int, db: Session = Depends(database.get_db)):
+    customer = db.query(models.Customer).filter(models.Customer.id == id).first()
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    return customer
+
+@app.delete("/customers/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_customer(id: int, db: Session = Depends(database.get_db)):
+    db_customer = db.query(models.Customer).filter(models.Customer.id == id).first()
+    if not db_customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    db.delete(db_customer)
+    db.commit()
+    return None
 
 # --- ORDER ENDPOINTS (With Business Logic) ---
 
@@ -101,6 +150,29 @@ def create_order(order: schemas.OrderCreate, db: Session = Depends(database.get_
 def get_orders(db: Session = Depends(database.get_db)):
     return db.query(models.Order).all()
 
+@app.get("/orders/{id}", response_model=schemas.OrderResponse)
+def get_order(id: int, db: Session = Depends(database.get_db)):
+    order = db.query(models.Order).filter(models.Order.id == id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return order
+
+@app.delete("/orders/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_order(id: int, db: Session = Depends(database.get_db)):
+    db_order = db.query(models.Order).filter(models.Order.id == id).first()
+    if not db_order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    
+    # Optional Business Logic: Return inventory to product when order is deleted
+    product = db.query(models.Product).filter(models.Product.id == db_order.product_id).first()
+    if product:
+        product.quantity_in_stock += db_order.quantity_ordered
+
+    db.delete(db_order)
+    db.commit()
+    return None
+
+# --- DASHBOARD ENDPOINT ---
 @app.get("/dashboard/summary")
 def get_dashboard_summary(db: Session = Depends(database.get_db)):
     # Calculate totals

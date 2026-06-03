@@ -73,6 +73,16 @@ function Orders() {
     }
   };
 
+  const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure you want to cancel and delete this order?")) return;
+    try {
+      await api.delete(`/orders/${id}`);
+      fetchData(); // Refresh the list
+    } catch (err) {
+      setError("Failed to delete order.");
+    }
+  };
+
   // Helper functions to display names instead of just IDs in the table
   const getCustomerName = (id) => {
     const customer = customers.find(c => c.id === id);
@@ -155,6 +165,7 @@ function Orders() {
               <th>Product</th>
               <th>Qty</th>
               <th>Total Amount</th>
+              <th>Actions</th> {/* NEW */}
             </tr>
           </thead>
           <tbody>
@@ -169,6 +180,9 @@ function Orders() {
                   <td>{getProductName(o.product_id)}</td>
                   <td>{o.quantity_ordered}</td>
                   <td style={{ fontWeight: 'bold' }}>${o.total_amount.toFixed(2)}</td>
+                  <td>
+                     <button onClick={() => handleDelete(o.id)} style={{ backgroundColor: '#ef4444', padding: '0.25rem 0.75rem', fontSize: '0.875rem' }}>Cancel</button>
+                  </td>
                 </tr>
               ))
             )}
