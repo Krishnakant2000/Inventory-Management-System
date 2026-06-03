@@ -23,13 +23,13 @@ services:
     depends_on:
       - db
 
-  # frontend:
-  #   build: ./frontend
-  #   container_name: react_frontend
-  #   restart: always
-  #   ports:
-  #     - "80:80"
-  #   depends_on:
+  frontend:
+    build: ./frontend
+    container_name: react_frontend
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
   #     - backend
 
 volumes:
